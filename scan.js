@@ -385,5 +385,5 @@ function plateHtml(){
 function addPlate(){
   const sel=PLATE.filter(x=>x.on);if(!sel.length)return;
   sel.forEach(x=>(S.log[FD]=S.log[FD]||[]).push({id:uid(),meal:OPEN,name:x.name,g:r0(x.g),per:x.per}));
-  put("log");PLATE=[];foodTab();
+  put("log");PLATE=[];OPEN=null;foodTab();
 }
