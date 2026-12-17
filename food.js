@@ -1,5 +1,5 @@
 /* ===== FOOD PAGE ===== */
-let FD=null,OPEN=null,PANE="quick",PICK=null,CAND=[],EDIT=null,PREFILL=null;
+let FD=null,OPEN=null,PANE="quick",PICK=null,CAND=[],EDIT=null,PREFILL=null,DETAIL=null,FQ="";
 const MEALS_DEF=[["b","Breakfast","🌅"],["l","Lunch","🥪"],["d","Dinner","🍽️"],["s","Snacks","🍎"]];
 // typical portion (grams) used by the quick "+" button
 const DEFG={chicken:150,turkey:150,beef:150,salmon:150,whitefish:150,tuna:100,shrimp:150,egg:100,tofu:150,chickpeas:120,beans:120,lentils:60,cottage:100,yogurt:150,cheese:30,parmesan:10,cremefr:30,milk:200,rice:75,pasta:80,quinoa:60,couscous:60,oats:50,bread:40,tortilla:60,potato:200,sweetpotato:200,onion:50,tomato:80,passata:150,pepper:80,broccoli:100,spinach:50,mushroom:80,carrot:60,cucumber:80,avocado:70,banana:100,pbutter:20,coconut:60,pesto:15,oil:10,soy:15};
@@ -28,19 +28,20 @@ function rowE(e){
 function edit(id){EDIT=id;foodTab()}
 function setG(id){const g=+$("#eg").value,e=(S.log[FD]||[]).find(x=>x.id===id);if(e&&g>0){e.g=g;put("log")}EDIT=null;foodTab()}
 function delE(id){S.log[FD]=(S.log[FD]||[]).filter(x=>x.id!==id);put("log");foodTab()}
-function openP(m){stopScan();OPEN=m;PANE="quick";PICK=null;BCRES=null;PLATE=[];PREFILL=null;ONRES=null;ONPICK=null;foodTab()}
-function pane(k){stopScan();PANE=k;PICK=null;PREFILL=null;foodTab()}
+function openP(m){stopScan();OPEN=m;PANE="quick";PICK=null;DETAIL=null;FQ="";BCRES=null;PLATE=[];PREFILL=null;ONRES=null;ONPICK=null;foodTab()}
+function pane(k){stopScan();PANE=k;PICK=null;DETAIL=null;PREFILL=null;foodTab()}
 function addE(name,g,per){
   (S.log[FD]=S.log[FD]||[]).push({id:uid(),meal:OPEN,name,g:r0(g*10)/10,per});
-  put("log");PICK=null;PREFILL=null;foodTab();
+  put("log");PICK=null;PREFILL=null;DETAIL=null;OPEN=null;foodTab();   // adding closes the menu
 }
 function panel(m){
+  if(DETAIL)return `<div class="panel">${detailHtml(m)}</div>`;
   const seg=[["quick","Quick add"],["scan","📷 Barcode"],["label","🏷️ Label"],["plate","🍽️ Plate"],["custom","Custom"]];
   return `<div class="panel"><div class="seg">${seg.map(([k,l])=>`<button class="${PANE===k?"on":""}" onclick="pane('${k}')">${l}</button>`).join("")}<button class="alt" onclick="openP(null)">Close</button></div>${paneHtml()}</div>`;
 }
 function paneHtml(){
-  if(PANE==="quick")return `<input id="fq" placeholder="Search any food, e.g. multigrain bread" style="width:100%" oninput="PICK=null;$('#flist').innerHTML=listHtml(this.value)" onkeydown="if(event.key==='Enter')onlineGo()"><div id="flist">${listHtml("")}</div>
-  <button class="wide alt" onclick="onlineGo()">🔎 Search online </button><div id="olist">${ONRES?onlineHtml():""}</div>`;
+  if(PANE==="quick")return `<input id="fq" placeholder="Search any food, e.g. multigrain bread" style="width:100%" value="${esc(FQ)}" oninput="FQ=this.value;$('#flist').innerHTML=listHtml(FQ)" onkeydown="if(event.key==='Enter')onlineGo()"><div id="flist">${listHtml(FQ)}</div>
+  <button class="wide alt" onclick="onlineGo()">🔎 Search online (millions of foods)</button><div id="olist">${ONRES?onlineHtml():""}</div>`;
   if(PANE==="scan")return barcodePane();
   if(PANE==="label")return labelPane();
   if(PANE==="plate")return platePane();
@@ -65,12 +66,27 @@ function listHtml(q){
   const words=q.split(/\s+/),extra=q.length>1&&typeof localFoods==="function"?localFoods():[]; // downloaded products (products.js)
   CAND=[...recents(),...S.custom,...foodList(),...extra].filter(x=>{const k=x.name.toLowerCase();if(seen.has(k)||(q&&!words.every(w=>k.includes(w))))return false;seen.add(k);return true}).slice(0,40);
   if(!CAND.length)return '<p class="muted">Nothing saved matches. Tap <b>Search online</b> below, or use the Barcode, Label or Custom tab.</p>';
-  return CAND.map((x,i)=>PICK===i
-   ?`<div class="row"><span>${esc(x.name)}<br><input id="pg" type="number" value="${x.g}" style="width:90px"> g</span><button class="s" onclick="addC(${i},true)">Add</button></div>`
-   :`<div class="row"><span class="ename" onclick="pickC(${i})">${esc(x.name)}<br><small>${r0(x.per.c*x.g/100)} kcal · ${r0(x.per.p*x.g/100)}P at ${x.g}g · tap to change amount</small></span><button class="s" onclick="addC(${i})">+ ${x.g}g</button></div>`).join("");
+  return CAND.map((x,i)=>`<div class="row"><span class="ename" onclick="openD(${i})">${esc(x.name)}<br><small>${r0(x.per.c*x.g/100)} kcal · ${r0(x.per.p*x.g/100)}P at ${x.g}g · tap for macros</small></span><button class="s" onclick="addC(${i})">+ ${x.g}g</button></div>`).join("");
 }
-function pickC(i){PICK=i;$("#flist").innerHTML=listHtml($("#fq").value)}
-function addC(i,useInput){const x=CAND[i],g=useInput?+$("#pg").value:x.g;if(x&&g>0)addE(x.name,g,x.per)}
+/* food screen: macros + amount, shown after tapping a food's name */
+function openD(i){const x=CAND[i];if(x){DETAIL={name:x.name,per:x.per,g:x.g};foodTab()}}
+function closeD(){DETAIL=null;foodTab()}
+function detailHtml(m){
+  const x=DETAIL,p=x.per,L=(MEALS_DEF.find(d=>d[0]===m)||[0,"meal"])[1];
+  return `<a style="margin:0" onclick="closeD()">‹ Back</a><h3 style="margin:10px 0 2px">${esc(x.name)}</h3>
+  <small class="muted">Per 100g: ${r0(p.c)} kcal · ${(+p.p).toFixed(1)}P · ${(+p.cb).toFixed(1)}C · ${(+p.f).toFixed(1)}F${x.src?" · "+esc(x.src):""}</small>
+  <div class="stepper"><button class="rb" onclick="dstep(-10)" aria-label="less">−</button><div class="sv"><input class="bigin" id="dg" type="number" inputmode="decimal" value="${x.g}" oninput="dmac()" onkeydown="if(event.key==='Enter')addD()"><span>g</span></div><button class="rb" onclick="dstep(10)" aria-label="more">+</button></div>
+  <div class="tiles" id="dmac">${macTiles(x.per,x.g)}</div>
+  <button class="wide" onclick="addD()">+ Add to ${L}</button>`;
+}
+function macTiles(per,g){
+  const n=ent({per,g});
+  return [["Calories",r0(n.c)+" kcal"],["Protein",r0(n.p)+" g"],["Carbs",r0(n.cb)+" g"],["Fat",r0(n.f)+" g"]].map(([l,v])=>`<div class="tile"><small>${l}</small><b>${v}</b></div>`).join("");
+}
+function dmac(){$("#dmac").innerHTML=macTiles(DETAIL.per,+$("#dg").value||0)}
+function dstep(d){const el=$("#dg");el.value=Math.max(1,(+el.value||0)+d);dmac()}
+function addD(){const g=+$("#dg").value;if(g>0)addE(DETAIL.name,g,DETAIL.per);else alert("Enter an amount in grams.")}
+function addC(i){const x=CAND[i];if(x&&x.g>0)addE(x.name,x.g,x.per)}
 function addCustom(){
   const name=$("#c_n").value.trim(),g=+$("#c_g").value,per={c:+$("#c_c").value||0,p:+$("#c_p").value||0,cb:+$("#c_cb").value||0,f:+$("#c_f").value||0};
   if(!name||!(g>0))return alert("Enter a name and amount.");
