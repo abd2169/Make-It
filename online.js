@@ -63,9 +63,7 @@ async function searchOnline(q){
 function onlineHtml(){
   const r=ONRES;if(!r)return "";
   let h="",i=0;ONL=[];
-  const row=x=>{const k=ONL.push(x)-1;return ONPICK===k
-    ?`<div class="row"><span>${esc(x.name)}<br><input id="og" type="number" value="${x.g}" style="width:90px"> g</span><button class="s" onclick="addO(${k},true)">Add</button></div>`
-    :`<div class="row"><span class="ename" onclick="pickO(${k})">${esc(x.name)}<br><small>${r0(x.per.c)} kcal · ${r0(x.per.p)}P · ${r0(x.per.cb)}C · ${r0(x.per.f)}F per 100g · ${x.src}</small></span><button class="s" onclick="addO(${k})">+ ${x.g}g</button></div>`};
+  const row=x=>{const k=ONL.push(x)-1;return `<div class="row"><span class="ename" onclick="openDO(${k})">${esc(x.name)}<br><small>${r0(x.per.c)} kcal · ${r0(x.per.p)}P · ${r0(x.per.cb)}C · ${r0(x.per.f)}F per 100g · ${x.src}</small></span><button class="s" onclick="addO(${k})">+ ${x.g}g</button></div>`};
   if(r.usda&&r.usda.length)h+=`<div class="hm">Generic foods (USDA)</div>`+r.usda.map(row).join("");
   if(r.off&&r.off.length)h+=`<div class="hm">Packaged foods (Open Food Facts)</div>`+r.off.map(row).join("");
   const bad=[r.usda===null?"USDA":"",r.off===null?"Open Food Facts":""].filter(Boolean);
@@ -83,5 +81,5 @@ async function onlineGo(){
   try{ONRES=await searchOnline(q)}catch{ONRES={off:null,usda:null}}
   box.innerHTML=onlineHtml();
 }
-function pickO(k){ONPICK=k;$("#olist").innerHTML=onlineHtml()}
-function addO(k,useInput){const x=ONL[k],g=useInput?+$("#og").value:x.g;if(x&&g>0)addE(x.name,g,x.per)}
+function openDO(k){const x=ONL[k];if(x){DETAIL={name:x.name,per:x.per,g:x.g,src:x.src};foodTab()}}
+function addO(k){const x=ONL[k];if(x&&x.g>0)addE(x.name,x.g,x.per)}
